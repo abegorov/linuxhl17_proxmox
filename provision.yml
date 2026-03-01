@@ -1,0 +1,12 @@
+---
+- name: Proxmox provision
+  hosts: proxmox
+  become: true
+  gather_facts: false
+  roles:
+    - apt_config
+    - locale_gen
+    - hosts
+    - lvm_group
+    - proxmox
+...

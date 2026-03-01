@@ -1,0 +1,5 @@
+---
+lvm_group_name: lvm_group
+lvm_group_pvs: []
+lvm_group_pesize: 4
+...

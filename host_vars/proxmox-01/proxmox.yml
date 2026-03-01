@@ -1,0 +1,8 @@
+---
+proxmox_storages:
+- name: '{{ lvm_group_name }}'
+  type: lvm
+  vgname: '{{ lvm_group_name }}'
+  content: images,rootdir
+  nodes: '{{ proxmox_cluster_hosts | join(",") }}'
+...

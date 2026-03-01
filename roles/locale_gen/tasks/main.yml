@@ -1,0 +1,8 @@
+---
+- name: Generate additional locales
+  community.general.locale_gen:
+    name: '{{ item }}'
+    state: present
+  loop: '{{ locale_gen_names }}'
+  tags: [locale_gen]
+...

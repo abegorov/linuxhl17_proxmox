@@ -1,0 +1,7 @@
+---
+apt_config_mirrors:
+  debian: |
+    https://mirror.yandex.ru/debian
+  debian-security: |
+    https://mirror.yandex.ru/debian-security/
+...

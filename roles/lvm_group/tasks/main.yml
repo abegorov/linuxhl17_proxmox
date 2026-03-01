@@ -1,0 +1,20 @@
+---
+- name: Install lvm2 package
+  ansible.builtin.apt:
+    name: lvm2
+    update_cache: true
+    cache_valid_time: 3600
+    state: present
+
+- name: Collect disk facts
+  disk_facts:
+
+- name: Add disks to the lvm group
+  community.general.lvg:
+    vg: '{{ lvm_group_name }}'
+    pvs: '{{ lvm_group_pvs }}'
+    pesize: '{{ lvm_group_pesize }}'
+    remove_extra_pvs: false
+    state: present
+  tags: [lvm_group]
+...

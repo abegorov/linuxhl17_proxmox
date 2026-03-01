@@ -1,0 +1,11 @@
+---
+disks_used: '{{ ansible_facts.disk_facts_sigs | map(attribute="device") |
+  ansible.builtin.unique }}'
+disks_free: '{{ ansible_facts.disk_facts_lsblk |
+  selectattr("type", "eq", "disk") | map(attribute="kname") |
+  ansible.builtin.difference(disks_used) }}'
+
+lvm_group_name: vg_proxmox
+lvm_group_pvs: '{{ ["/dev/"] | ansible.builtin.product(disks_free) |
+  map("join") }}'
+...

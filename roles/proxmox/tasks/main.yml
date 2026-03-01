@@ -1,0 +1,19 @@
+---
+- name: Import repo tasks
+  ansible.builtin.import_tasks: repo.yml
+  tags: [proxmox, proxmox_repo]
+
+- name: Import install tasks
+  ansible.builtin.import_tasks: install.yml
+  tags: [proxmox, proxmox_install]
+
+- name: Remove proxmox enterprise repo
+  ansible.builtin.file:
+    path: '{{ proxmox_repo_enterprise_file }}'
+    state: absent
+  tags: [proxmox, proxmox_repo]
+
+- name: Configure proxmox
+  ansible.builtin.import_tasks: config.yml
+  tags: [proxmox, proxmox_config]
+...

@@ -1,0 +1,7 @@
+---
+proxmox_networks:
+- iface: vmbr0
+  type: bridge
+  autostart: 1
+  bridge_ports: enp0s8
+...

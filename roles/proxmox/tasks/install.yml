@@ -1,0 +1,43 @@
+---
+- name: Pre-seed GRUB install device
+  ansible.builtin.debconf:
+    name: grub-pc
+    question: grub-pc/install_devices
+    value: '{{ proxmox_grub_pc_install_devices }}'
+    vtype: multiselect
+  when: proxmox_grub_pc_install_devices is not none
+
+- name: Install the proxmox kernel
+  ansible.builtin.apt:
+    name: proxmox-default-kernel
+    update_cache: true
+    cache_valid_time: 3600
+    state: present
+  register: _proxmox_kernel
+
+- name: Remove os-prober and the debian kernel
+  ansible.builtin.apt:
+    name:
+      - os-prober
+      - linux-image-amd64
+      - '{{ proxmox_remove_kernel }}'
+    autoremove: true
+    state: absent
+
+- name: Perform full system upgrade
+  ansible.builtin.apt:
+    upgrade: full
+
+- name: Install proxmox and dependencies
+  ansible.builtin.apt:
+    name:
+      - proxmox-ve
+      - chrony
+      - python3-pexpect
+    state: present
+
+- name: Reboot into the new kernel
+  ansible.builtin.reboot:
+    msg: "Reboot initiated by Ansible due to kernel updates"
+  when: _proxmox_kernel.changed  # noqa: no-handler
+...

@@ -1,0 +1,29 @@
+---
+- name: Gather distribution facts
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', 'distribution']
+
+- name: Download proxmox repo keyring file
+  ansible.builtin.get_url:
+    url: '{{ proxmox_repo_keyring_url }}'
+    dest: '{{ proxmox_repo_keyring_file }}'
+    checksum: '{{ proxmox_repo_keyring_checksum }}'
+    owner: root
+    group: root
+    mode: '0644'
+  register: _proxmox_repo_keyring
+
+- name: Update proxmox repo file
+  ansible.builtin.template:
+    src: repo.j2
+    dest: '{{ proxmox_repo_file }}'
+    owner: root
+    group: root
+    mode: '0644'
+  register: _proxmox_repo_file
+
+- name: Update apt repository cache
+  ansible.builtin.apt:
+    update_cache: true
+  when: _proxmox_repo_keyring.changed or _proxmox_repo_file.changed
+...

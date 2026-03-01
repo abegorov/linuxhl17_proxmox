@@ -1,0 +1,13 @@
+---
+- name: Configure apt mirrors
+  ansible.builtin.copy:
+    content: '{{ item.value }}'
+    dest: /etc/apt/mirrors/{{ item.key }}.list
+    owner: root
+    group: root
+    mode: '0644'
+  loop: '{{ apt_config_mirrors | ansible.builtin.dict2items }}'
+  loop_control:
+    label: '{{ item.key }}'
+  tags: [apt_config]
+...

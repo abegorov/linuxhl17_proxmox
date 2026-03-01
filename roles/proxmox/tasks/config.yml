@@ -1,0 +1,100 @@
+---
+- name: Wait for proxmox port to be available
+  ansible.builtin.wait_for:
+    port: '{{ proxmox_port }}'
+
+- name: Update root passwords
+  ansible.builtin.user:
+    name: root
+    password: '{{ proxmox_root_passwd_hash }}'
+    state: present
+  no_log: '{{ not proxmox_debug }}'
+
+- name: Create sdn network file
+  ansible.builtin.copy:
+    content: ''
+    dest: /etc/network/interfaces.d/sdn
+    force: false
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Add network configuration sources
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    line: source /etc/network/interfaces.d/sdn
+
+- name: Create proxmox cluster
+  ansible.builtin.command: pvecm create {{ proxmox_cluster_create_args }}
+  args:
+    creates: /etc/pve/corosync.conf
+  when: proxmox_cluster_inithost == inventory_hostname
+
+- name: Join proxmox cluster
+  ansible.builtin.expect:
+    command: pvecm add {{ proxmox_cluster_add_args }}
+    creates: /etc/pve/corosync.conf
+    responses:
+      password: '{{ hostvars[proxmox_cluster_inithost].proxmox_root_passwd |
+        default(proxmox_root_passwd) }}'
+      continue connecting: 'yes'
+  failed_when: _proxmox_cluster_join.changed and
+    'successfully added' not in _proxmox_cluster_join.stdout_lines | last
+  register: _proxmox_cluster_join
+  retries: 10
+  throttle: 1
+
+- name: Add proxmox storages
+  vars:
+    stor_name: '{{ item.name | ansible.builtin.quote }}'
+    stor_type: '{{ item.type | ansible.builtin.quote }}'
+    stor_opts: >-
+      {% for oname, ovalue in item.items() %}
+      {% if oname not in ["name", "type"] %}
+      --{{ oname }} {{ ovalue | ansible.builtin.quote }}
+      {% endif %}
+      {% endfor %}
+  ansible.builtin.shell: |
+    set -e
+    if ! pvesm list {{ stor_name }} > /dev/null; then
+      pvesm add {{ stor_type }} {{ stor_name }} {{ stor_opts }}
+      exit 64
+    fi
+  changed_when: _proxmox_storage_add.rc == 64
+  failed_when: _proxmox_storage_add.rc not in [0, 64]
+  loop: '{{ proxmox_storages }}'
+  loop_control:
+    label: '{{ item.name }}'
+  register: _proxmox_storage_add
+
+- name: Add proxmox networks
+  vars:
+    net_node: /nodes/{{ proxmox_nodename }}/network
+    net_path: '{{ net_node }}/{{ item.iface }}'
+    net_opts: >-
+      {% for oname, ovalue in item.items() %}
+      --{{ oname }} {{ ovalue | ansible.builtin.quote }}
+      {% endfor %}
+  ansible.builtin.shell: |
+    set -e
+    if ! pvesh get {{ net_path | ansible.builtin.quote }} > /dev/null; then
+      pvesh create {{ net_node | ansible.builtin.quote }} {{ net_opts }}
+      exit 64
+    fi
+  changed_when: _proxmox_networks_add.rc == 64
+  failed_when: _proxmox_networks_add.rc not in [0, 64]
+  loop: '{{ proxmox_networks }}'
+  loop_control:
+    label: '{{ item.iface }}'
+  register: _proxmox_networks_add
+
+- name: Reload network configuration
+  vars:
+    net_node: /nodes/{{ proxmox_nodename }}/network
+  ansible.builtin.shell: |
+    set -e
+    mv /etc/network/interfaces.new /etc/network/interfaces
+    ifreload -a
+  changed_when: true
+  when: _proxmox_networks_add.changed  # noqa: no-handler
+...
